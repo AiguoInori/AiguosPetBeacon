@@ -192,8 +192,17 @@ function ns.ShowHappinessTooltip(self)
 
     local cfg = ns.HAPPINESS_CONFIG[happiness] or ns.HAPPINESS_CONFIG[3]
     local title = _G["PET_HAPPINESS" .. happiness] or ("Pet is " .. cfg.label)
-    local foodTypes = { GetPetFoodTypes() }
-    
+
+    local foodTypes
+    if UnitExists("pet") then
+        if C_PetInfo and C_PetInfo.GetPetFoodTypes then
+            local res = C_PetInfo.GetPetFoodTypes()
+            foodTypes = type(res) == "table" and res or (res and { C_PetInfo.GetPetFoodTypes() })
+        elseif GetPetFoodTypes then
+            foodTypes = { GetPetFoodTypes() }
+        end
+    end
+
     GameTooltip:SetText(title, cfg.r, cfg.g, cfg.b)
 
     if damagePercentage then
@@ -210,7 +219,7 @@ function ns.ShowHappinessTooltip(self)
         GameTooltip:AddLine(cfg.loyalty, 1, 1, 1, true)
     end
 
-    if #foodTypes > 0 then
+    if foodTypes and #foodTypes > 0 then
         GameTooltip:AddDoubleLine("Diet:", table.concat(foodTypes, ", "), 0.8, 0.8, 0.8, 1, 1, 1)
     end
 
@@ -223,12 +232,6 @@ function ns.ShowHappinessTooltip(self)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(string.format("Pet XP: %d / %d (%.1f%%)", currXP, nextXP, pct), 0.45, 0.78, 1.0, true)
         end
-    end
-
-    local diet = ns.FormatPetDiet()
-    if diet then
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Diet: " .. diet, 1, 0.82, 0, true)
     end
 
     GameTooltip:AddLine(" ")

@@ -2,7 +2,7 @@
 ## Title: Aiguo's PetBeacon
 ## Notes: A customizable, movable traffic-light indicator for Hunter pet happiness and leveling XP.
 ## Author: Aiguo
-## Version: 1.0.0-beta.2
+## Version: 1.0.0-beta.3
 ## SavedVariablesPerCharacter: AiguosPetBeaconDB
 ## IconTexture: Interface\AddOns\AiguosPetBeacon\Media\APB
 
