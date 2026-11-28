@@ -1,0 +1,9 @@
+package-as: AiguosPetBeacon
+
+ignore:
+  - README.md
+  - LICENSE
+  - .gitignore
+  - .github
+  - "*.png"
+  - "*.jpg"
