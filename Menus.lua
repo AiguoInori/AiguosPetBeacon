@@ -4,6 +4,13 @@ local settingsCategory = nil
 local legacyDropdown = nil
 
 local SCALE_PRESETS = { 0.75, 1.0, 1.25, 1.5, 2.0 }
+local WARNING_SOUND_CHOICES = {
+    { key = "RAID_WARNING", label = "Raid Warning" },
+    { key = "ALARM_CLOCK_WARNING_3", label = "Alarm Clock" },
+    { key = "READY_CHECK", label = "Ready Check" },
+    { key = "QUEST_COMPLETE", label = "Quest Complete" },
+    { key = "LEVELUP", label = "Level Up" },
+}
 local ALPHA_PRESETS = {
     { label = "10% (Subtle)",  val = 0.10 },
     { label = "22% ",          val = 0.22 },
@@ -18,11 +25,13 @@ local function AlmostEqual(a, b)
 end
 
 function ns.OpenOptionsMenu()
-    if settingsCategory and Settings and Settings.OpenToCategory then
-        Settings.OpenToCategory(settingsCategory:GetID())
-    elseif InterfaceOptionsFrame_OpenToCategory and ns.optionsPanel then
-        InterfaceOptionsFrame_OpenToCategory(ns.optionsPanel)
-        InterfaceOptionsFrame_OpenToCategory(ns.optionsPanel)
+    local optionsWindow = ns.optionsPanel
+    if not optionsWindow then return end
+
+    optionsWindow:Show()
+    optionsWindow:Raise()
+    if optionsWindow.RefreshAll then
+        optionsWindow.RefreshAll()
     end
 end
 
@@ -129,7 +138,7 @@ function ns.OpenRightClickMenu(owner)
 
             rootDescription:CreateDivider()
 
-            rootDescription:CreateButton("Open Full Settings...", function()
+            rootDescription:CreateButton("Open Settings Window...", function()
                 ns.OpenOptionsMenu()
             end)
 
@@ -224,7 +233,7 @@ function ns.OpenRightClickMenu(owner)
                 UIDropDownMenu_AddButton(info, level)
 
                 info = UIDropDownMenu_CreateInfo()
-                info.text = "Open Full Settings..."
+                info.text = "Open Settings Window..."
                 info.notCheckable = true
                 info.func = ns.OpenOptionsMenu
                 UIDropDownMenu_AddButton(info, level)
@@ -336,31 +345,71 @@ end
 function ns.CreateOptionsPanel()
     if ns.optionsPanel then return end
 
-    local optionsPanel = CreateFrame("Frame", "AiguosPetBeaconOptionsPanel", UIParent)
-    optionsPanel.name = "Aiguo's PetBeacon"
-    ns.optionsPanel = optionsPanel
+    local optionsWindow = CreateFrame(
+        "Frame", "AiguosPetBeaconOptionsWindow", UIParent, "BasicFrameTemplateWithInset"
+    )
+    optionsWindow:SetSize(640, 700)
+    optionsWindow:SetPoint("CENTER")
+    optionsWindow:SetFrameStrata("DIALOG")
+    optionsWindow:SetMovable(true)
+    optionsWindow:SetClampedToScreen(true)
+    optionsWindow:EnableMouse(true)
+    optionsWindow.TitleText:SetText("Aiguo's PetBeacon Options")
+    optionsWindow:Hide()
+    ns.optionsPanel = optionsWindow
 
-    local title = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local dragHandle = CreateFrame("Frame", nil, optionsWindow)
+    dragHandle:SetPoint("TOPLEFT", optionsWindow, "TOPLEFT", 12, -2)
+    dragHandle:SetPoint("TOPRIGHT", optionsWindow, "TOPRIGHT", -38, -2)
+    dragHandle:SetHeight(28)
+    dragHandle:SetFrameLevel(optionsWindow:GetFrameLevel() + 2)
+    dragHandle:EnableMouse(true)
+    dragHandle:RegisterForDrag("LeftButton")
+    dragHandle:SetScript("OnDragStart", function()
+        optionsWindow:StartMoving()
+    end)
+    dragHandle:SetScript("OnDragStop", function()
+        optionsWindow:StopMovingOrSizing()
+    end)
+
+    local scrollFrame = CreateFrame("ScrollFrame", nil, optionsWindow, "UIPanelScrollFrameTemplate")
+    scrollFrame:SetPoint("TOPLEFT", optionsWindow, "TOPLEFT", 12, -32)
+    scrollFrame:SetPoint("BOTTOMRIGHT", optionsWindow, "BOTTOMRIGHT", -30, 12)
+
+    local contentFrame = CreateFrame("Frame", nil, scrollFrame)
+    scrollFrame:SetScrollChild(contentFrame)
+
+    local function UpdateScrollChildSize()
+        contentFrame:SetSize(math.max(scrollFrame:GetWidth(), 1), math.max(scrollFrame:GetHeight(), 920))
+    end
+    scrollFrame:SetScript("OnSizeChanged", UpdateScrollChildSize)
+    UpdateScrollChildSize()
+
+    local title = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)
     title:SetText("Aiguo's PetBeacon")
 
-    local sub = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local sub = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-    sub:SetText("Configure size, transparency, XP ring, and alert behavior—or Ctrl+Shift+Right-click the beacon anytime.")
+    sub:SetText("Configure size, transparency, XP ring, and alert behavior or Ctrl+Shift+Right-click the beacon anytime.")
 
-    local appearanceHeader = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    appearanceHeader:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -18)
+    local moveHint = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    moveHint:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -4)
+    moveHint:SetText("Drag the title bar to move this window.")
+
+    local appearanceHeader = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    appearanceHeader:SetPoint("TOPLEFT", moveHint, "BOTTOMLEFT", 0, -18)
     appearanceHeader:SetText("Size & Transparency")
 
     local scaleSlider = CreateSlider(
-        optionsPanel, "APBScaleSlider", "Beacon Scale",
+        contentFrame, "APBScaleSlider", "Beacon Scale",
         0.5, 3.0, 0.05, false, appearanceHeader, -24,
         function() return AiguosPetBeaconDB.scale or 1.0 end,
         function(val) ns.SetIndicatorScale(val) end
     )
 
     local greenSlider = CreateSlider(
-        optionsPanel, "APBGreenAlphaSlider", "Happy (Green) Opacity",
+        contentFrame, "APBGreenAlphaSlider", "Happy (Green) Opacity",
         0.05, 1.0, 0.05, true, scaleSlider, -30,
         function() return AiguosPetBeaconDB.greenAlpha or 0.22 end,
         function(val)
@@ -370,7 +419,7 @@ function ns.CreateOptionsPanel()
     )
 
     local yellowSlider = CreateSlider(
-        optionsPanel, "APBYellowAlphaSlider", "Content (Yellow) Opacity",
+        contentFrame, "APBYellowAlphaSlider", "Content (Yellow) Opacity",
         0.10, 1.0, 0.05, true, greenSlider, -30,
         function() return AiguosPetBeaconDB.yellowAlpha or 0.58 end,
         function(val)
@@ -379,12 +428,12 @@ function ns.CreateOptionsPanel()
         end
     )
 
-    local behaviorHeader = optionsPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    local behaviorHeader = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     behaviorHeader:SetPoint("TOPLEFT", yellowSlider, "BOTTOMLEFT", 0, -26)
     behaviorHeader:SetText("Behavior & Features")
 
     local redBlinkCB = CreateCheckbox(
-        optionsPanel,
+        contentFrame,
         "Blink Red Light When Unhappy",
         "Pulses the red light at full opacity when your pet drops to 75% damage.",
         behaviorHeader, -10,
@@ -396,7 +445,7 @@ function ns.CreateOptionsPanel()
     )
 
     local xpRingCB = CreateCheckbox(
-        optionsPanel,
+        contentFrame,
         "Show Pet XP Ring",
         "Displays a progress ring around the beacon while your pet is leveling.",
         redBlinkCB, -6,
@@ -408,7 +457,7 @@ function ns.CreateOptionsPanel()
     )
 
     local xpRingOpacitySlider = CreateSlider(
-        optionsPanel, "APBXPAlphaSlider", "XP Ring Opacity",
+        contentFrame, "APBXPAlphaSlider", "XP Ring Opacity",
         0.05, 1.0, 0.05, true, xpRingCB, -30,
         function() return AiguosPetBeaconDB.xpRingAlpha or 0.95 end,
         function(val)
@@ -417,7 +466,7 @@ function ns.CreateOptionsPanel()
         end
     )
 
-    local xpRingColorButton = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    local xpRingColorButton = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
     xpRingColorButton:SetSize(190, 26)
     xpRingColorButton:SetPoint("TOPLEFT", xpRingOpacitySlider, "BOTTOMLEFT", 0, -22)
     xpRingColorButton:SetText("Choose XP Ring Color")
@@ -465,7 +514,7 @@ function ns.CreateOptionsPanel()
     end)
 
     local tooltipCB = CreateCheckbox(
-        optionsPanel,
+        contentFrame,
         "Show Hover Tooltip (Happiness, XP & Diet)",
         "Shows pet happiness, damage bonus, XP progress, and food diet on mouseover.",
         xpRingColorButton, -8,
@@ -476,7 +525,7 @@ function ns.CreateOptionsPanel()
     )
 
     local clickThroughCB = CreateCheckbox(
-        optionsPanel,
+        contentFrame,
         "Click-Through When Locked (Hold Ctrl+Shift to Interact)",
         "Lets camera drags pass through the beacon when locked; holding Ctrl+Shift re-enables hover and right-click menu.",
         tooltipCB, -6,
@@ -488,7 +537,7 @@ function ns.CreateOptionsPanel()
     )
 
     local unhappyAlertCB = CreateCheckbox(
-        optionsPanel,
+        contentFrame,
         "Play Sound When Pet Becomes Unhappy",
         "Plays one warning sound when happiness first drops to unhappy. Disabled by default.",
         clickThroughCB, -6,
@@ -498,25 +547,79 @@ function ns.CreateOptionsPanel()
         end
     )
 
-    local previewButton = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    local availableWarningSounds = {}
+    if type(SOUNDKIT) == "table" then
+        for _, sound in ipairs(WARNING_SOUND_CHOICES) do
+            if type(SOUNDKIT[sound.key]) == "number" then
+                table.insert(availableWarningSounds, sound)
+            end
+        end
+    end
+
+    local warningSoundLabel = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    warningSoundLabel:SetPoint("TOPLEFT", unhappyAlertCB, "BOTTOMLEFT", 0, -10)
+    warningSoundLabel:SetText("Unhappy Warning Sound")
+
+    local warningSoundDropdown = CreateFrame(
+        "Frame", "APBWarningSoundDropdown", contentFrame, "UIDropDownMenuTemplate"
+    )
+    warningSoundDropdown:SetPoint("TOPLEFT", warningSoundLabel, "BOTTOMLEFT", -16, -2)
+    UIDropDownMenu_SetWidth(warningSoundDropdown, 180)
+    UIDropDownMenu_Initialize(warningSoundDropdown, function(_, level)
+        for _, sound in ipairs(availableWarningSounds) do
+            local soundKey = sound.key
+            local soundLabel = sound.label
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = soundLabel
+            info.value = soundKey
+            info.checked = AiguosPetBeaconDB.unhappySound == soundKey
+            info.func = function()
+                AiguosPetBeaconDB.unhappySound = soundKey
+                UIDropDownMenu_SetSelectedValue(warningSoundDropdown, soundKey)
+                UIDropDownMenu_SetText(warningSoundDropdown, soundLabel)
+                if PlaySound then PlaySound(SOUNDKIT[soundKey]) end
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    local function RefreshWarningSoundDropdown()
+        local selectedKey = AiguosPetBeaconDB.unhappySound
+        for _, sound in ipairs(availableWarningSounds) do
+            if sound.key == selectedKey then
+                UIDropDownMenu_SetSelectedValue(warningSoundDropdown, sound.key)
+                UIDropDownMenu_SetText(warningSoundDropdown, sound.label)
+                return
+            end
+        end
+        if availableWarningSounds[1] then
+            AiguosPetBeaconDB.unhappySound = availableWarningSounds[1].key
+            UIDropDownMenu_SetSelectedValue(warningSoundDropdown, availableWarningSounds[1].key)
+            UIDropDownMenu_SetText(warningSoundDropdown, availableWarningSounds[1].label)
+            return
+        end
+        UIDropDownMenu_SetText(warningSoundDropdown, "No sounds available")
+    end
+
+    local previewButton = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
     previewButton:SetSize(150, 26)
-    previewButton:SetPoint("TOPLEFT", unhappyAlertCB, "BOTTOMLEFT", 0, -10)
+    previewButton:SetPoint("TOPLEFT", warningSoundDropdown, "BOTTOMLEFT", 16, -10)
     previewButton:SetScript("OnClick", function()
         ns.previewMode = not ns.previewMode
         ns.UpdateHappinessDisplay()
-        optionsPanel.RefreshAll()
+        optionsWindow.RefreshAll()
     end)
 
-    local lockBtn = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    local lockBtn = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
     lockBtn:SetSize(140, 26)
     lockBtn:SetPoint("TOPLEFT", previewButton, "BOTTOMLEFT", 0, -10)
     lockBtn:SetText(ns.isUnlocked and "Lock Position" or "Unlock & Move")
     lockBtn:SetScript("OnClick", function()
         ns.SetMoverVisible(not ns.isUnlocked)
     end)
-    optionsPanel.lockBtn = lockBtn
+    optionsWindow.lockBtn = lockBtn
 
-    local resetBtn = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    local resetBtn = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
     resetBtn:SetSize(140, 26)
     resetBtn:SetPoint("LEFT", lockBtn, "RIGHT", 12, 0)
     resetBtn:SetText("Reset All Defaults")
@@ -524,7 +627,7 @@ function ns.CreateOptionsPanel()
         ns.ResetAllDefaults()
     end)
 
-    local resetPositionBtn = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    local resetPositionBtn = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
     resetPositionBtn:SetSize(140, 26)
     resetPositionBtn:SetPoint("TOPLEFT", lockBtn, "BOTTOMLEFT", 0, -8)
     resetPositionBtn:SetText("Reset Position")
@@ -532,7 +635,7 @@ function ns.CreateOptionsPanel()
         ns.ResetPosition()
     end)
 
-    optionsPanel.RefreshAll = function()
+    optionsWindow.RefreshAll = function()
         scaleSlider:RefreshValue()
         greenSlider:RefreshValue()
         yellowSlider:RefreshValue()
@@ -542,6 +645,7 @@ function ns.CreateOptionsPanel()
         tooltipCB:RefreshValue()
         clickThroughCB:RefreshValue()
         unhappyAlertCB:RefreshValue()
+        RefreshWarningSoundDropdown()
         xpRingColorSwatch:SetColorTexture(
             AiguosPetBeaconDB.xpRingColorR or 0.25,
             AiguosPetBeaconDB.xpRingColorG or 0.65,
@@ -551,12 +655,30 @@ function ns.CreateOptionsPanel()
         lockBtn:SetText(ns.isUnlocked and "Lock Position" or "Unlock & Move")
     end
 
-    optionsPanel:SetScript("OnShow", optionsPanel.RefreshAll)
+    optionsWindow:SetScript("OnShow", optionsWindow.RefreshAll)
+
+    local categoryPanel = CreateFrame("Frame", "AiguosPetBeaconOptionsPanel", UIParent)
+    categoryPanel.name = "Aiguo's PetBeacon"
+    local categoryTitle = categoryPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    categoryTitle:SetPoint("TOPLEFT", 16, -16)
+    categoryTitle:SetText("Aiguo's PetBeacon")
+
+    local categoryDescription = categoryPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    categoryDescription:SetPoint("TOPLEFT", categoryTitle, "BOTTOMLEFT", 0, -8)
+    categoryDescription:SetText("Open the movable PetBeacon settings window to customize the beacon.")
+
+    local openButton = CreateFrame("Button", nil, categoryPanel, "UIPanelButtonTemplate")
+    openButton:SetSize(190, 26)
+    openButton:SetPoint("TOPLEFT", categoryDescription, "BOTTOMLEFT", 0, -14)
+    openButton:SetText("Open PetBeacon Settings")
+    openButton:SetScript("OnClick", ns.OpenOptionsMenu)
+
+    categoryPanel:SetScript("OnShow", ns.OpenOptionsMenu)
 
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-        settingsCategory = Settings.RegisterCanvasLayoutCategory(optionsPanel, optionsPanel.name)
+        settingsCategory = Settings.RegisterCanvasLayoutCategory(categoryPanel, categoryPanel.name)
         Settings.RegisterAddOnCategory(settingsCategory)
     elseif InterfaceOptions_AddCategory then
-        InterfaceOptions_AddCategory(optionsPanel)
+        InterfaceOptions_AddCategory(categoryPanel)
     end
 end

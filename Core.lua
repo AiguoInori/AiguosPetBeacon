@@ -17,6 +17,7 @@ ns.DEFAULTS = {
     showTooltip = true,
     clickThrough = false,
     unhappyAlert = false,
+    unhappySound = "RAID_WARNING",
 }
 
 ns.HAPPINESS_CONFIG = {

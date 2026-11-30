@@ -160,7 +160,12 @@ function ns.UpdateHappinessDisplay()
     if not ns.previewMode then
         local previousHappiness = anchorFrame.lastAlertHappiness
         if AiguosPetBeaconDB.unhappyAlert and happiness == 1 and previousHappiness and previousHappiness ~= 1 then
-            local alertSound = SOUNDKIT and (SOUNDKIT.RAID_WARNING or SOUNDKIT.ALARM_CLOCK_WARNING_3)
+            local soundKey = AiguosPetBeaconDB.unhappySound
+            local alertSound = SOUNDKIT and (
+                (soundKey and SOUNDKIT[soundKey])
+                or SOUNDKIT.RAID_WARNING
+                or SOUNDKIT.ALARM_CLOCK_WARNING_3
+            )
             if alertSound and PlaySound then PlaySound(alertSound) end
         end
         anchorFrame.lastAlertHappiness = happiness
