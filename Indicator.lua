@@ -97,21 +97,35 @@ function ns.UpdatePetXP()
         return
     end
 
-    local currXP, nextXP = 0, 0
-    if GetPetExperience then
-        currXP, nextXP = GetPetExperience()
+    local r = AiguosPetBeaconDB.xpRingColorR or 0.25
+    local g = AiguosPetBeaconDB.xpRingColorG or 0.65
+    local b = AiguosPetBeaconDB.xpRingColorB or 1.0
+    local alpha = AiguosPetBeaconDB.xpRingAlpha or 0.95
+    anchorFrame.xpTrack:SetVertexColor(r * 0.30, g * 0.30, b * 0.30, alpha)
+    anchorFrame.xpSwipe:SetSwipeColor(r, g, b, alpha)
+
+    local pct
+    if ns.previewMode then
+        pct = 0.65
+    else
+        local currXP, nextXP = 0, 0
+        if GetPetExperience then
+            currXP, nextXP = GetPetExperience()
+        end
+
+        local petLevel = UnitLevel("pet") or 0
+        local playerLevel = UnitLevel("player") or 60
+        if nextXP and nextXP > 0 and petLevel < playerLevel then
+            pct = math.max(0, math.min(1, (currXP or 0) / nextXP))
+        end
     end
 
-    local petLevel = UnitLevel("pet") or 0
-    local playerLevel = UnitLevel("player") or 60
-
-    if not nextXP or nextXP <= 0 or petLevel >= playerLevel then
+    if not pct then
         anchorFrame.xpTrack:Hide()
         anchorFrame.xpSwipe:Hide()
         return
     end
 
-    local pct = math.max(0, math.min(1, currXP / nextXP))
     anchorFrame.xpTrack:Show()
     anchorFrame.xpSwipe:Show()
 
@@ -135,20 +149,29 @@ function ns.UpdateHappinessDisplay()
 
     local hasPet = UnitExists("pet") or (HasPetUI and HasPetUI())
     if not hasPet then
-        if not editModeActive then
+        anchorFrame.lastAlertHappiness = nil
+        if not editModeActive and not ns.previewMode then
             anchorFrame:Hide()
+            return
         end
-        return
     end
 
-    local happiness = ns.ResolvePetHappiness() or 3
+    local happiness = ns.previewMode and 3 or (ns.ResolvePetHappiness() or 3)
+    if not ns.previewMode then
+        local previousHappiness = anchorFrame.lastAlertHappiness
+        if AiguosPetBeaconDB.unhappyAlert and happiness == 1 and previousHappiness and previousHappiness ~= 1 then
+            local alertSound = SOUNDKIT and (SOUNDKIT.RAID_WARNING or SOUNDKIT.ALARM_CLOCK_WARNING_3)
+            if alertSound and PlaySound then PlaySound(alertSound) end
+        end
+        anchorFrame.lastAlertHappiness = happiness
+    end
     anchorFrame.currentHappiness = happiness
     local cfg = ns.HAPPINESS_CONFIG[happiness]
 
     anchorFrame.core:SetVertexColor(cfg.r, cfg.g, cfg.b, 1.0)
     anchorFrame.glow:SetVertexColor(cfg.r, cfg.g, cfg.b, 0.85)
 
-    if anchorFrame.isHovered or editModeActive then
+    if anchorFrame.isHovered or editModeActive or ns.previewMode then
         anchorFrame:SetAlpha(1.0)
     elseif happiness == 2 then
         anchorFrame:SetAlpha(AiguosPetBeaconDB.yellowAlpha)
@@ -327,7 +350,8 @@ function ns.CreateSingleLightMeter()
         end
 
         local h = self.currentHappiness
-        local overrideOpaque = self.isHovered or ns.isUnlocked or (EditModeManagerFrame and EditModeManagerFrame:IsShown())
+        local overrideOpaque = self.isHovered or ns.isUnlocked or ns.previewMode
+            or (EditModeManagerFrame and EditModeManagerFrame:IsShown())
 
         if h == 1 then
             if AiguosPetBeaconDB.redBlink then

@@ -2,6 +2,7 @@ local addonName, ns = ...
 
 ns.addonName = addonName
 ns.isUnlocked = false
+ns.previewMode = false
 
 ns.DEFAULTS = {
     scale = 1.0,
@@ -9,8 +10,13 @@ ns.DEFAULTS = {
     yellowAlpha = 0.58,
     redBlink = true,
     showXPRing = true,
+    xpRingColorR = 0.25,
+    xpRingColorG = 0.65,
+    xpRingColorB = 1.0,
+    xpRingAlpha = 0.95,
     showTooltip = true,
     clickThrough = false,
+    unhappyAlert = false,
 }
 
 ns.HAPPINESS_CONFIG = {
@@ -81,6 +87,7 @@ function ns.ResetAllDefaults()
     AiguosPetBeaconDB.relativePoint = nil
     AiguosPetBeaconDB.x = nil
     AiguosPetBeaconDB.y = nil
+    ns.previewMode = false
     for k, v in pairs(ns.DEFAULTS) do
         AiguosPetBeaconDB[k] = v
     end
@@ -90,6 +97,15 @@ function ns.ResetAllDefaults()
         ns.optionsPanel.RefreshAll()
     end
     print("|cff00ff00Aiguo's PetBeacon:|r All settings and position reset to defaults.")
+end
+
+function ns.ResetPosition()
+    AiguosPetBeaconDB.point = nil
+    AiguosPetBeaconDB.relativePoint = nil
+    AiguosPetBeaconDB.x = nil
+    AiguosPetBeaconDB.y = nil
+    if ns.ApplyPosition then ns.ApplyPosition() end
+    print("|cff00ff00Aiguo's PetBeacon:|r Position reset.")
 end
 
 local eventFrame = CreateFrame("Frame")
@@ -153,9 +169,36 @@ SlashCmdList["AIGUOSPETBEACON"] = function(msg)
         else
             print("|cff00ff00Aiguo's PetBeacon:|r Usage: /apb scale 1.2 (0.5 to 3.0)")
         end
+    elseif cmd == "xp" or cmd == "xpring" then
+        AiguosPetBeaconDB.showXPRing = not AiguosPetBeaconDB.showXPRing
+        if ns.UpdateHappinessDisplay then ns.UpdateHappinessDisplay() end
+        if ns.optionsPanel and ns.optionsPanel.RefreshAll then ns.optionsPanel.RefreshAll() end
+        print("|cff00ff00Aiguo's PetBeacon:|r XP ring " .. (AiguosPetBeaconDB.showXPRing and "shown." or "hidden."))
+    elseif cmd == "tooltip" then
+        AiguosPetBeaconDB.showTooltip = not AiguosPetBeaconDB.showTooltip
+        if ns.optionsPanel and ns.optionsPanel.RefreshAll then ns.optionsPanel.RefreshAll() end
+        print("|cff00ff00Aiguo's PetBeacon:|r Hover tooltip " .. (AiguosPetBeaconDB.showTooltip and "shown." or "hidden."))
+    elseif cmd == "alert" then
+        AiguosPetBeaconDB.unhappyAlert = not AiguosPetBeaconDB.unhappyAlert
+        if ns.optionsPanel and ns.optionsPanel.RefreshAll then ns.optionsPanel.RefreshAll() end
+        print("|cff00ff00Aiguo's PetBeacon:|r Unhappy sound alert " .. (AiguosPetBeaconDB.unhappyAlert and "enabled." or "disabled."))
+    elseif cmd == "opacity" then
+        local state, percent = arg:match("^(%S+)%s+(%S+)$")
+        local value = tonumber(percent)
+        local minimum = state == "green" and 5 or (state == "yellow" and 10 or nil)
+        if minimum and value and value >= minimum and value <= 100 then
+            AiguosPetBeaconDB[state .. "Alpha"] = value / 100
+            if ns.UpdateHappinessDisplay then ns.UpdateHappinessDisplay() end
+            if ns.optionsPanel and ns.optionsPanel.RefreshAll then ns.optionsPanel.RefreshAll() end
+            print("|cff00ff00Aiguo's PetBeacon:|r " .. state .. " opacity set to " .. value .. "%.")
+        else
+            print("|cff00ff00Aiguo's PetBeacon:|r Usage: /apb opacity green 22 | /apb opacity yellow 58 (5-100 / 10-100)")
+        end
+    elseif cmd == "resetpos" or cmd == "resetposition" then
+        ns.ResetPosition()
     elseif cmd == "reset" then
         ns.ResetAllDefaults()
     else
-        print("|cff00ff00Aiguo's PetBeacon:|r Ctrl+Shift+Right-Click the beacon or use /apb | /apb unlock | /apb lock | /apb scale 1.2 | /apb reset")
+        print("|cff00ff00Aiguo's PetBeacon:|r /apb | unlock | lock | scale 1.2 | xp | tooltip | alert | opacity green 22 | resetpos | reset")
     end
 end

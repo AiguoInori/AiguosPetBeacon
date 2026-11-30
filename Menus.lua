@@ -90,6 +90,15 @@ function ns.OpenRightClickMenu(owner)
             )
 
             rootDescription:CreateCheckbox(
+                "Sound Alert When Unhappy",
+                function() return AiguosPetBeaconDB.unhappyAlert end,
+                function()
+                    AiguosPetBeaconDB.unhappyAlert = not AiguosPetBeaconDB.unhappyAlert
+                    if ns.optionsPanel and ns.optionsPanel.RefreshAll then ns.optionsPanel.RefreshAll() end
+                end
+            )
+
+            rootDescription:CreateCheckbox(
                 "Show Pet XP Ring",
                 function() return AiguosPetBeaconDB.showXPRing end,
                 function()
@@ -178,6 +187,17 @@ function ns.OpenRightClickMenu(owner)
                 info.func = function()
                     AiguosPetBeaconDB.redBlink = not AiguosPetBeaconDB.redBlink
                     ns.UpdateHappinessDisplay()
+                end
+                UIDropDownMenu_AddButton(info, level)
+
+                info = UIDropDownMenu_CreateInfo()
+                info.text = "Sound Alert When Unhappy"
+                info.checked = AiguosPetBeaconDB.unhappyAlert
+                info.isNotRadio = true
+                info.keepShownOnClick = true
+                info.func = function()
+                    AiguosPetBeaconDB.unhappyAlert = not AiguosPetBeaconDB.unhappyAlert
+                    if ns.optionsPanel and ns.optionsPanel.RefreshAll then ns.optionsPanel.RefreshAll() end
                 end
                 UIDropDownMenu_AddButton(info, level)
 
@@ -305,6 +325,14 @@ local function CreateCheckbox(parent, label, tooltipText, anchorTo, offsetY, get
     return cb
 end
 
+local function ApplyXPRingColor(r, g, b, swatch)
+    AiguosPetBeaconDB.xpRingColorR = r
+    AiguosPetBeaconDB.xpRingColorG = g
+    AiguosPetBeaconDB.xpRingColorB = b
+    swatch:SetColorTexture(r, g, b)
+    if ns.UpdatePetXP then ns.UpdatePetXP() end
+end
+
 function ns.CreateOptionsPanel()
     if ns.optionsPanel then return end
 
@@ -369,8 +397,8 @@ function ns.CreateOptionsPanel()
 
     local xpRingCB = CreateCheckbox(
         optionsPanel,
-        "Show Clockwise Pet XP Border",
-        "Displays a blue progress ring around the beacon while your pet is leveling.",
+        "Show Pet XP Ring",
+        "Displays a progress ring around the beacon while your pet is leveling.",
         redBlinkCB, -6,
         function() return AiguosPetBeaconDB.showXPRing end,
         function(val)
@@ -379,11 +407,68 @@ function ns.CreateOptionsPanel()
         end
     )
 
+    local xpRingOpacitySlider = CreateSlider(
+        optionsPanel, "APBXPAlphaSlider", "XP Ring Opacity",
+        0.05, 1.0, 0.05, true, xpRingCB, -30,
+        function() return AiguosPetBeaconDB.xpRingAlpha or 0.95 end,
+        function(val)
+            AiguosPetBeaconDB.xpRingAlpha = val
+            ns.UpdatePetXP()
+        end
+    )
+
+    local xpRingColorButton = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    xpRingColorButton:SetSize(190, 26)
+    xpRingColorButton:SetPoint("TOPLEFT", xpRingOpacitySlider, "BOTTOMLEFT", 0, -22)
+    xpRingColorButton:SetText("Choose XP Ring Color")
+    local xpRingColorSwatch = xpRingColorButton:CreateTexture(nil, "OVERLAY")
+    xpRingColorSwatch:SetSize(16, 16)
+    xpRingColorSwatch:SetPoint("RIGHT", -10, 0)
+    xpRingColorButton:SetScript("OnClick", function()
+        if not ColorPickerFrame then
+            print("|cffff4040Aiguo's PetBeacon:|r The color picker is unavailable.")
+            return
+        end
+
+        local r = AiguosPetBeaconDB.xpRingColorR or 0.25
+        local g = AiguosPetBeaconDB.xpRingColorG or 0.65
+        local b = AiguosPetBeaconDB.xpRingColorB or 1.0
+        local function UpdateColor()
+            local newR, newG, newB = ColorPickerFrame:GetColorRGB()
+            ApplyXPRingColor(newR, newG, newB, xpRingColorSwatch)
+        end
+        local function RestoreColor(previous)
+            if previous then
+                local previousR, previousG, previousB = previous.r or previous[1], previous.g or previous[2], previous.b or previous[3]
+                if previousR and previousG and previousB then
+                    ApplyXPRingColor(previousR, previousG, previousB, xpRingColorSwatch)
+                end
+            end
+        end
+
+        if ColorPickerFrame.SetupColorPickerAndShow then
+            ColorPickerFrame:SetupColorPickerAndShow({
+                r = r,
+                g = g,
+                b = b,
+                swatchFunc = UpdateColor,
+                cancelFunc = RestoreColor,
+            })
+        else
+            ColorPickerFrame.hasOpacity = false
+            ColorPickerFrame.func = UpdateColor
+            ColorPickerFrame.cancelFunc = RestoreColor
+            ColorPickerFrame.opacityFunc = nil
+            ColorPickerFrame:SetColorRGB(r, g, b)
+            ColorPickerFrame:Show()
+        end
+    end)
+
     local tooltipCB = CreateCheckbox(
         optionsPanel,
         "Show Hover Tooltip (Happiness, XP & Diet)",
         "Shows pet happiness, damage bonus, XP progress, and food diet on mouseover.",
-        xpRingCB, -6,
+        xpRingColorButton, -8,
         function() return AiguosPetBeaconDB.showTooltip end,
         function(val)
             AiguosPetBeaconDB.showTooltip = val
@@ -402,9 +487,29 @@ function ns.CreateOptionsPanel()
         end
     )
 
+    local unhappyAlertCB = CreateCheckbox(
+        optionsPanel,
+        "Play Sound When Pet Becomes Unhappy",
+        "Plays one warning sound when happiness first drops to unhappy. Disabled by default.",
+        clickThroughCB, -6,
+        function() return AiguosPetBeaconDB.unhappyAlert end,
+        function(val)
+            AiguosPetBeaconDB.unhappyAlert = val
+        end
+    )
+
+    local previewButton = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    previewButton:SetSize(150, 26)
+    previewButton:SetPoint("TOPLEFT", unhappyAlertCB, "BOTTOMLEFT", 0, -10)
+    previewButton:SetScript("OnClick", function()
+        ns.previewMode = not ns.previewMode
+        ns.UpdateHappinessDisplay()
+        optionsPanel.RefreshAll()
+    end)
+
     local lockBtn = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
     lockBtn:SetSize(140, 26)
-    lockBtn:SetPoint("TOPLEFT", clickThroughCB, "BOTTOMLEFT", 0, -20)
+    lockBtn:SetPoint("TOPLEFT", previewButton, "BOTTOMLEFT", 0, -10)
     lockBtn:SetText(ns.isUnlocked and "Lock Position" or "Unlock & Move")
     lockBtn:SetScript("OnClick", function()
         ns.SetMoverVisible(not ns.isUnlocked)
@@ -419,14 +524,30 @@ function ns.CreateOptionsPanel()
         ns.ResetAllDefaults()
     end)
 
+    local resetPositionBtn = CreateFrame("Button", nil, optionsPanel, "UIPanelButtonTemplate")
+    resetPositionBtn:SetSize(140, 26)
+    resetPositionBtn:SetPoint("TOPLEFT", lockBtn, "BOTTOMLEFT", 0, -8)
+    resetPositionBtn:SetText("Reset Position")
+    resetPositionBtn:SetScript("OnClick", function()
+        ns.ResetPosition()
+    end)
+
     optionsPanel.RefreshAll = function()
         scaleSlider:RefreshValue()
         greenSlider:RefreshValue()
         yellowSlider:RefreshValue()
+        xpRingOpacitySlider:RefreshValue()
         redBlinkCB:RefreshValue()
         xpRingCB:RefreshValue()
         tooltipCB:RefreshValue()
         clickThroughCB:RefreshValue()
+        unhappyAlertCB:RefreshValue()
+        xpRingColorSwatch:SetColorTexture(
+            AiguosPetBeaconDB.xpRingColorR or 0.25,
+            AiguosPetBeaconDB.xpRingColorG or 0.65,
+            AiguosPetBeaconDB.xpRingColorB or 1.0
+        )
+        previewButton:SetText(ns.previewMode and "Stop Preview" or "Preview Beacon")
         lockBtn:SetText(ns.isUnlocked and "Lock Position" or "Unlock & Move")
     end
 
