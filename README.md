@@ -8,7 +8,7 @@ A lightweight, movable single-orb indicator for Hunter pet happiness and levelin
 - **Preview & Unhappy Alert:** Preview the beacon without an active pet, or optionally play a selectable standard WoW warning sound when happiness drops to unhappy.
 - **Hover Tooltip:** Shows live happiness status, damage modifier, loyalty trend, exact Pet XP progress, and your pet's accepted food diet.
 - **Edit Mode & Quick Menu:** Supports Blizzard Edit Mode or `Ctrl + Shift + Right-Click` on the beacon for instant scale, opacity, and click-through adjustments.
-- **Custom Movable Options Window:** Open with `/apb` or from the AddOns settings category, then drag the title bar to move it.
+- **Custom Movable Options Window:** Open with `/apb` or the button in the AddOns settings category, then drag the title bar to move it.
 - **Per-Character Persistence:** Saves position, scale, and behavior settings independently per character.
 
 ## Slash Commands

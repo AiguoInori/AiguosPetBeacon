@@ -348,7 +348,7 @@ function ns.CreateOptionsPanel()
     local optionsWindow = CreateFrame(
         "Frame", "AiguosPetBeaconOptionsWindow", UIParent, "BasicFrameTemplateWithInset"
     )
-    optionsWindow:SetSize(640, 700)
+    optionsWindow:SetSize(560, 700)
     optionsWindow:SetPoint("CENTER")
     optionsWindow:SetFrameStrata("DIALOG")
     optionsWindow:SetMovable(true)
@@ -379,26 +379,52 @@ function ns.CreateOptionsPanel()
     local contentFrame = CreateFrame("Frame", nil, scrollFrame)
     scrollFrame:SetScrollChild(contentFrame)
 
+    local headerBackground = contentFrame:CreateTexture(nil, "BACKGROUND")
+    headerBackground:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 8, -8)
+    headerBackground:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", -8, -8)
+    headerBackground:SetHeight(104)
+    headerBackground:SetColorTexture(0.08, 0.06, 0.03, 0.75)
+
+    local headerAccent = contentFrame:CreateTexture(nil, "ARTWORK")
+    headerAccent:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 8, -8)
+    headerAccent:SetPoint("BOTTOMLEFT", headerBackground, "BOTTOMLEFT", 0, 0)
+    headerAccent:SetWidth(3)
+    headerAccent:SetColorTexture(0.85, 0.58, 0.08, 0.95)
+
     local function UpdateScrollChildSize()
         contentFrame:SetSize(math.max(scrollFrame:GetWidth(), 1), math.max(scrollFrame:GetHeight(), 920))
     end
     scrollFrame:SetScript("OnSizeChanged", UpdateScrollChildSize)
     UpdateScrollChildSize()
 
+    local logo = contentFrame:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(36, 36)
+    logo:SetPoint("TOPLEFT", 20, -18)
+    logo:SetTexture("Interface\\AddOns\\AiguosPetBeacon\\Media\\APB")
+
     local title = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
     title:SetText("Aiguo's PetBeacon")
+    title:SetTextColor(1.0, 0.82, 0.12)
 
     local sub = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+    sub:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -6)
+    sub:SetWidth(490)
+    sub:SetWordWrap(true)
+    sub:SetJustifyH("LEFT")
     sub:SetText("Configure size, transparency, XP ring, and alert behavior or Ctrl+Shift+Right-click the beacon anytime.")
 
     local moveHint = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     moveHint:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -4)
     moveHint:SetText("Drag the title bar to move this window.")
 
+    local headerDivider = contentFrame:CreateTexture(nil, "ARTWORK")
+    headerDivider:SetPoint("TOPLEFT", moveHint, "BOTTOMLEFT", 0, -10)
+    headerDivider:SetSize(490, 2)
+    headerDivider:SetColorTexture(0.85, 0.58, 0.08, 0.8)
+
     local appearanceHeader = contentFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    appearanceHeader:SetPoint("TOPLEFT", moveHint, "BOTTOMLEFT", 0, -18)
+    appearanceHeader:SetPoint("TOPLEFT", headerDivider, "BOTTOMLEFT", 0, -12)
     appearanceHeader:SetText("Size & Transparency")
 
     local scaleSlider = CreateSlider(
@@ -672,8 +698,6 @@ function ns.CreateOptionsPanel()
     openButton:SetPoint("TOPLEFT", categoryDescription, "BOTTOMLEFT", 0, -14)
     openButton:SetText("Open PetBeacon Settings")
     openButton:SetScript("OnClick", ns.OpenOptionsMenu)
-
-    categoryPanel:SetScript("OnShow", ns.OpenOptionsMenu)
 
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         settingsCategory = Settings.RegisterCanvasLayoutCategory(categoryPanel, categoryPanel.name)
