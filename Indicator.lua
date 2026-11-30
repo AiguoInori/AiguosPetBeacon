@@ -265,7 +265,7 @@ function ns.CreateSingleLightMeter()
     local xpTrack = anchorFrame:CreateTexture(nil, "BORDER")
     xpTrack:SetPoint("TOPLEFT", 1, -1)
     xpTrack:SetPoint("BOTTOMRIGHT", -1, 1)
-    xpTrack:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+    xpTrack:SetTexture("Interface\\AddOns\\AiguosPetBeacon\\Media\\XP-Ring")
     xpTrack:SetVertexColor(0.10, 0.14, 0.22, 0.95)
     anchorFrame.xpTrack = xpTrack
 
@@ -277,7 +277,7 @@ function ns.CreateSingleLightMeter()
     xpSwipe:SetDrawBling(false)
     xpSwipe:SetHideCountdownNumbers(true)
     xpSwipe:SetReverse(true)
-    xpSwipe:SetSwipeTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+    xpSwipe:SetSwipeTexture("Interface\\AddOns\\AiguosPetBeacon\\Media\\XP-Ring")
     xpSwipe:SetSwipeColor(0.25, 0.65, 1.0, 0.95)
     anchorFrame.xpSwipe = xpSwipe
 

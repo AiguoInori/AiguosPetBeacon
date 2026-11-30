@@ -6,9 +6,9 @@ local legacyDropdown = nil
 local SCALE_PRESETS = { 0.75, 1.0, 1.25, 1.5, 2.0 }
 local ALPHA_PRESETS = {
     { label = "10% (Subtle)",  val = 0.10 },
-    { label = "22% (Default)", val = 0.22 },
+    { label = "22% ",          val = 0.22 },
     { label = "40%",           val = 0.40 },
-    { label = "58% (Default)", val = 0.58 },
+    { label = "58%",           val = 0.58 },
     { label = "80%",           val = 0.80 },
     { label = "100% (Solid)",  val = 1.00 },
 }
