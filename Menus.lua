@@ -355,6 +355,7 @@ function ns.CreateOptionsPanel()
     optionsWindow:SetClampedToScreen(true)
     optionsWindow:EnableMouse(true)
     optionsWindow.TitleText:SetText("Aiguo's PetBeacon Options")
+    tinsert(UISpecialFrames, "AiguosPetBeaconOptionsWindow")
     optionsWindow:Hide()
     ns.optionsPanel = optionsWindow
 

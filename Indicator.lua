@@ -156,8 +156,8 @@ function ns.UpdateHappinessDisplay()
         end
     end
 
-    local happiness = ns.previewMode and 3 or (ns.ResolvePetHappiness() or 3)
-    if not ns.previewMode then
+    local happiness = ns.previewMode and 3 or ns.ResolvePetHappiness()
+    if not ns.previewMode and happiness then
         local previousHappiness = anchorFrame.lastAlertHappiness
         if AiguosPetBeaconDB.unhappyAlert and happiness == 1 and previousHappiness and previousHappiness ~= 1 then
             local soundKey = AiguosPetBeaconDB.unhappySound
@@ -171,12 +171,24 @@ function ns.UpdateHappinessDisplay()
         anchorFrame.lastAlertHappiness = happiness
     end
     anchorFrame.currentHappiness = happiness
-    local cfg = ns.HAPPINESS_CONFIG[happiness]
+    if happiness then
+        anchorFrame.unknownHappiness:Hide()
+    else
+        anchorFrame.unknownHappiness:Show()
+    end
 
-    anchorFrame.core:SetVertexColor(cfg.r, cfg.g, cfg.b, 1.0)
-    anchorFrame.glow:SetVertexColor(cfg.r, cfg.g, cfg.b, 0.85)
+    if happiness then
+        local cfg = ns.HAPPINESS_CONFIG[happiness]
+        anchorFrame.core:SetVertexColor(cfg.r, cfg.g, cfg.b, 1.0)
+        anchorFrame.glow:SetVertexColor(cfg.r, cfg.g, cfg.b, 0.85)
+    else
+        anchorFrame.core:SetVertexColor(0.35, 0.38, 0.42, 1.0)
+        anchorFrame.glow:SetVertexColor(0.35, 0.38, 0.42, 0.55)
+    end
 
     if anchorFrame.isHovered or editModeActive or ns.previewMode then
+        anchorFrame:SetAlpha(1.0)
+    elseif not happiness then
         anchorFrame:SetAlpha(1.0)
     elseif happiness == 2 then
         anchorFrame:SetAlpha(AiguosPetBeaconDB.yellowAlpha)
@@ -216,16 +228,29 @@ function ns.ShowHappinessTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 
     local happiness, damagePercentage, loyaltyRate = ns.GetPetHappinessDetails()
-    happiness = happiness or 3
+    if not happiness then
+        GameTooltip:SetText("Pet happiness unavailable", 1, 0.82, 0.12)
+        GameTooltip:AddLine("The addon could not read pet happiness data.", 1, 1, 1, true)
+        GameTooltip:Show()
+        return
+    end
 
-    local cfg = ns.HAPPINESS_CONFIG[happiness] or ns.HAPPINESS_CONFIG[3]
+    local cfg = ns.HAPPINESS_CONFIG[happiness]
+    if not cfg then
+        GameTooltip:Hide()
+        return
+    end
     local title = _G["PET_HAPPINESS" .. happiness] or ("Pet is " .. cfg.label)
 
     local foodTypes
     if UnitExists("pet") then
         if C_PetInfo and C_PetInfo.GetPetFoodTypes then
             local res = C_PetInfo.GetPetFoodTypes()
-            foodTypes = type(res) == "table" and res or (res and { C_PetInfo.GetPetFoodTypes() })
+            if type(res) == "table" then
+                foodTypes = res
+            elseif type(res) == "string" and res ~= "" then
+                foodTypes = { res }
+            end
         elseif GetPetFoodTypes then
             foodTypes = { GetPetFoodTypes() }
         end
@@ -337,6 +362,13 @@ function ns.CreateSingleLightMeter()
     core:SetVertexColor(0.15, 0.95, 0.28, 1.0)
     anchorFrame.core = core
 
+    local unknownHappiness = innerContainer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    unknownHappiness:SetPoint("CENTER")
+    unknownHappiness:SetText("?")
+    unknownHappiness:SetTextColor(1.0, 1.0, 1.0, 1.0)
+    unknownHappiness:Hide()
+    anchorFrame.unknownHappiness = unknownHappiness
+
     -- 7. Glossy specular highlight dot
     local shine = innerContainer:CreateTexture(nil, "OVERLAY")
     shine:SetSize(5, 4)
@@ -358,7 +390,10 @@ function ns.CreateSingleLightMeter()
         local overrideOpaque = self.isHovered or ns.isUnlocked or ns.previewMode
             or (EditModeManagerFrame and EditModeManagerFrame:IsShown())
 
-        if h == 1 then
+        if not h then
+            self.glow:SetAlpha(0.4)
+            self:SetAlpha(1.0)
+        elseif h == 1 then
             if AiguosPetBeaconDB.redBlink then
                 pulseTimer = pulseTimer + elapsed * 8.0
                 local wave = 0.5 + 0.5 * math.sin(pulseTimer)
